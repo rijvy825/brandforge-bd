@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BrandForge BD Studio</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }
+    .card { max-width: 520px; margin: 40px auto; background: #1e293b; padding: 24px; border-radius: 12px; }
+    input, button { width: 100%; padding: 12px; margin-top: 10px; border-radius: 8px; border: 0; box-sizing: border-box; }
+    input { background: #0f172a; color: #fff; border: 1px solid #334155; }
+    button { background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+    .hidden { display: none; }
+    .err { color: #f87171; margin-top: 10px; font-size: 14px; }
+    .ok { color: #4ade80; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card" id="lockScreen">
+    <h2>BrandForge BD Studio</h2>
+    <p>Enter your order email and license key to unlock this device.</p>
+    <input id="email" type="email" placeholder="Buyer Email" />
+    <input id="key" type="text" placeholder="BFBD-XXXXXXXX-2026" />
+    <button id="unlockBtn" type="button">Activate License</button>
+    <div id="msg" class="err"></div>
+  </div>
+
+  <div class="card hidden" id="studioScreen">
+    <h2>Studio Unlocked</h2>
+    <p id="meta" class="ok"></p>
+    <p>Upload your brand assets/CSV inside your full studio build here.</p>
+    <button id="logoutBtn" type="button">Lock Session on This Browser</button>
+  </div>
+
+  <script>
+    const API_BASE = "https://gentle-tree-a12f.rijvysikder.workers.dev";
+    const lockScreen = document.getElementById("lockScreen");
+    const studioScreen = document.getElementById("studioScreen");
+    const msg = document.getElementById("msg");
+
+    function getFingerprint() {
+      const raw = [navigator.userAgent, navigator.language, screen.width + "x" + screen.height, Intl.DateTimeFormat().resolvedOptions().timeZone].join("|");
+      return btoa(unescape(encodeURIComponent(raw))).slice(0, 64);
+    }
+
+    async function verifySession() {
+      const token = localStorage.getItem("bfbd_token");
+      if (!token) return;
+      const res = await fetch(`${API_BASE}/api/auth/verify`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        lockScreen.classList.add("hidden");
+        studioScreen.classList.remove("hidden");
+        document.getElementById("meta").textContent = `Active: ${data.maskedEmail} | Order: ${data.orderRef}`;
+      } else {
+        localStorage.removeItem("bfbd_token");
+      }
+    }
+
+    document.getElementById("unlockBtn").addEventListener("click", async () => {
+      msg.textContent = "";
+      const email = document.getElementById("email").value.trim();
+      const licenseKey = document.getElementById("key").value.trim();
+      const res = await fetch(`${API_BASE}/api/auth/activate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          licenseKey,
+          deviceFingerprint: getFingerprint(),
+          deviceLabel: navigator.platform || "Browser"
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.sessionToken) {
+        msg.textContent = data.error || "Activation failed.";
+        return;
+      }
+      localStorage.setItem("bfbd_token", data.sessionToken);
+      verifySession();
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      localStorage.removeItem("bfbd_token");
+      studioScreen.classList.add("hidden");
+      lockScreen.classList.remove("hidden");
+    });
+
+    verifySession();
+  </script>
+</body>
+</html>
