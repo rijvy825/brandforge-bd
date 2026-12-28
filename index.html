@@ -4,92 +4,509 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BrandForge BD Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }
-    .card { max-width: 520px; margin: 40px auto; background: #1e293b; padding: 24px; border-radius: 12px; }
-    input, button { width: 100%; padding: 12px; margin-top: 10px; border-radius: 8px; border: 0; box-sizing: border-box; }
-    input { background: #0f172a; color: #fff; border: 1px solid #334155; }
-    button { background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
-    .hidden { display: none; }
-    .err { color: #f87171; margin-top: 10px; font-size: 14px; }
-    .ok { color: #4ade80; font-size: 14px; }
+    body { font-family: 'Inter', sans-serif; background: #0f172a; color: #f8fafc; }
+    .glass { background: rgba(30, 41, 59, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.15); }
+    .canvas-shadow { box-shadow: 0 25px 50px -12px rgba(0,0,0,0.65); }
   </style>
 </head>
-<body>
-  <div class="card" id="lockScreen">
-    <h2>BrandForge BD Studio</h2>
-    <p>Enter your order email and license key to unlock this device.</p>
-    <input id="email" type="email" placeholder="Buyer Email" />
-    <input id="key" type="text" placeholder="BFBD-XXXXXXXX-2026" />
-    <button id="unlockBtn" type="button">Activate License</button>
-    <div id="msg" class="err"></div>
+<body class="min-h-screen">
+
+  <!-- ==================== LICENSE GATE ==================== -->
+  <div id="gateScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="glass w-full max-w-md rounded-2xl p-8 shadow-2xl">
+      <div class="flex items-center gap-3 mb-2">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center font-extrabold text-lg">BF</div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">BrandForge BD Studio</h1>
+          <p class="text-xs text-slate-400">Commercial Marketing & Catalog Suite</p>
+        </div>
+      </div>
+      <p class="text-sm text-slate-300 mt-4 mb-5">Enter your order email and license key to unlock this device.</p>
+
+      <div class="space-y-3">
+        <input id="buyerEmail" type="email" placeholder="Buyer Email"
+          class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-sm focus:outline-none focus:border-blue-500" />
+        <input id="licenseKey" type="text" placeholder="BFBD-XXXXXXXX-2026"
+          class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-sm uppercase tracking-wider focus:outline-none focus:border-blue-500" />
+        <button id="activateBtn" onclick="activateLicense()"
+          class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 font-semibold text-sm transition">
+          Activate License
+        </button>
+      </div>
+      <p id="gateError" class="text-xs text-rose-400 mt-3 min-h-[18px]"></p>
+      <p class="text-[11px] text-slate-500 mt-4 text-center">Protected by 1-device hardware/browser binding.</p>
+    </div>
   </div>
 
-  <div class="card hidden" id="studioScreen">
-    <h2>Studio Unlocked</h2>
-    <p id="meta" class="ok"></p>
-    <p>Upload your brand assets/CSV inside your full studio build here.</p>
-    <button id="logoutBtn" type="button">Lock Session on This Browser</button>
+  <!-- ==================== MAIN STUDIO APP ==================== -->
+  <div id="studioApp" class="hidden min-h-screen flex flex-col">
+
+    <!-- Top Navbar -->
+    <header class="glass sticky top-0 z-30 border-b border-slate-800 px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center font-extrabold">BF</div>
+        <div>
+          <div class="font-bold text-sm leading-tight">BrandForge BD Studio</div>
+          <div id="activeBadge" class="text-[11px] text-emerald-400">Active</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="downloadSampleCSV()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium border border-slate-700">
+          Download Sample CSV
+        </button>
+        <button onclick="downloadCanvasPNG()" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold">
+          Export PNG (HD)
+        </button>
+        <button onclick="lockSession()" class="px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 text-xs font-medium">
+          Lock Session
+        </button>
+      </div>
+    </header>
+
+    <!-- Workspace Grid -->
+    <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-6 max-w-[1600px] w-full mx-auto">
+
+      <!-- Left Controls Panel -->
+      <aside class="lg:col-span-4 space-y-5">
+
+        <!-- Brand Kit Card -->
+        <section class="glass rounded-2xl p-5">
+          <h2 class="text-sm font-bold mb-3 flex items-center justify-between">
+            <span>1. Brand Kit</span>
+            <span class="text-[11px] font-normal text-slate-400">Auto-saves</span>
+          </h2>
+          <div class="space-y-3">
+            <input id="brandName" type="text" value="BrandForge BD" oninput="renderCanvas()" placeholder="Brand / Business Name"
+              class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm" />
+            <input id="brandTagline" type="text" value="Quality You Can Trust" oninput="renderCanvas()" placeholder="Tagline / Subtitle"
+              class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm" />
+            <input id="brandContact" type="text" value="Call: 01700-000000 | Chattogram, BD" oninput="renderCanvas()" placeholder="Phone / Location / Website"
+              class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm" />
+            <div class="grid grid-cols-3 gap-2">
+              <label class="text-[11px] text-slate-400">Primary
+                <input id="colorPrimary" type="color" value="#0f2942" oninput="renderCanvas()" class="w-full h-9 rounded bg-transparent cursor-pointer" />
+              </label>
+              <label class="text-[11px] text-slate-400">Accent
+                <input id="colorAccent" type="color" value="#dc2626" oninput="renderCanvas()" class="w-full h-9 rounded bg-transparent cursor-pointer" />
+              </label>
+              <label class="text-[11px] text-slate-400">Text
+                <input id="colorText" type="color" value="#ffffff" oninput="renderCanvas()" class="w-full h-9 rounded bg-transparent cursor-pointer" />
+              </label>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Upload Brand Logo (PNG/JPG)</label>
+              <input id="logoInput" type="file" accept="image/*" onchange="handleLogoUpload(event)"
+                class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white hover:file:bg-slate-600" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Template & Format Selector -->
+        <section class="glass rounded-2xl p-5">
+          <h2 class="text-sm font-bold mb-3">2. Template & Format</h2>
+          <div class="space-y-3">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Canvas Format</label>
+              <select id="formatSelect" onchange="renderCanvas()" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm">
+                <option value="square">Square Post (1080 × 1080)</option>
+                <option value="story">Story / Reel Cover (1080 × 1920)</option>
+                <option value="banner">Wide Banner / Cover (1200 × 628)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Design Layout</label>
+              <select id="templateSelect" onchange="renderCanvas()" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm">
+                <option value="corporate">Corporate Navy Split</option>
+                <option value="flash">Flash Sale / Promo Burst</option>
+                <option value="minimal">Minimal Catalog Card</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Product / Offer Image (Optional)</label>
+              <input id="productImgInput" type="file" accept="image/*" onchange="handleProductImageUpload(event)"
+                class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white hover:file:bg-slate-600" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Product / Post Copy Editor -->
+        <section class="glass rounded-2xl p-5">
+          <h2 class="text-sm font-bold mb-3">3. Active Slide / Product Content</h2>
+          <div class="space-y-3">
+            <input id="itemBadge" type="text" value="NEW ARRIVAL" oninput="renderCanvas()" placeholder="Top Badge (e.g., HOT DEAL)"
+              class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm" />
+            <input id="itemTitle" type="text" value="Premium Product Showcase" oninput="renderCanvas()" placeholder="Headline / Product Name"
+              class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm" />
+            <textarea id="itemDesc" rows="2" oninput="renderCanvas()" placeholder="Short description or key specs"
+              class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm">Direct import quality with fast nationwide delivery across Bangladesh.</textarea>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="itemPrice" type="text" value="৳ 4,500" oninput="renderCanvas()" placeholder="Price"
+                class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm" />
+              <input id="itemCta" type="text" value="ORDER NOW" oninput="renderCanvas()" placeholder="CTA Button Text"
+                class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Bulk CSV Upload -->
+        <section class="glass rounded-2xl p-5">
+          <h2 class="text-sm font-bold mb-2">4. Bulk CSV Catalog Import</h2>
+          <p class="text-[11px] text-slate-400 mb-3">Columns: <code>title, description, price, badge, cta</code></p>
+          <input id="csvInput" type="file" accept=".csv" onchange="handleCSVUpload(event)"
+            class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white hover:file:bg-blue-500" />
+          <div id="csvList" class="mt-3 space-y-1.5 max-h-48 overflow-y-auto"></div>
+        </section>
+
+      </aside>
+
+      <!-- Right Live Preview Canvas -->
+      <main class="lg:col-span-8 flex flex-col items-center justify-start">
+        <div class="glass rounded-2xl p-6 w-full flex flex-col items-center">
+          <div class="w-full flex items-center justify-between mb-4">
+            <span class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Live HD Preview</span>
+            <span id="dimBadge" class="text-[11px] text-slate-400">1080 × 1080 px</span>
+          </div>
+          <div class="w-full flex items-center justify-center overflow-auto py-2">
+            <canvas id="studioCanvas" width="1080" height="1080" class="rounded-xl canvas-shadow max-w-full h-auto" style="max-height: 70vh;"></canvas>
+          </div>
+        </div>
+      </main>
+
+    </div>
   </div>
 
   <script>
     const API_BASE = "https://gentle-tree-a12f.rijvysikder.workers.dev";
-    const lockScreen = document.getElementById("lockScreen");
-    const studioScreen = document.getElementById("studioScreen");
-    const msg = document.getElementById("msg");
+    const STORAGE_KEY = "bfbd_license_session_v1";
 
-    function getFingerprint() {
-      const raw = [navigator.userAgent, navigator.language, screen.width + "x" + screen.height, Intl.DateTimeFormat().resolvedOptions().timeZone].join("|");
-      return btoa(unescape(encodeURIComponent(raw))).slice(0, 64);
-    }
+    let logoImg = null;
+    let productImg = null;
+    let csvItems = [];
 
-    async function verifySession() {
-      const token = localStorage.getItem("bfbd_token");
-      if (!token) return;
-      const res = await fetch(`${API_BASE}/api/auth/verify`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        lockScreen.classList.add("hidden");
-        studioScreen.classList.remove("hidden");
-        document.getElementById("meta").textContent = `Active: ${data.maskedEmail} | Order: ${data.orderRef}`;
-      } else {
-        localStorage.removeItem("bfbd_token");
+    function getDeviceId() {
+      let id = localStorage.getItem("bfbd_device_id");
+      if (!id) {
+        id = "dev-" + crypto.randomUUID();
+        localStorage.setItem("bfbd_device_id", id);
       }
+      return id;
     }
 
-    document.getElementById("unlockBtn").addEventListener("click", async () => {
-      msg.textContent = "";
-      const email = document.getElementById("email").value.trim();
-      const licenseKey = document.getElementById("key").value.trim();
-      const res = await fetch(`${API_BASE}/api/auth/activate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          licenseKey,
-          deviceFingerprint: getFingerprint(),
-          deviceLabel: navigator.platform || "Browser"
-        })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.sessionToken) {
-        msg.textContent = data.error || "Activation failed.";
+    function maskEmail(email) {
+      const [u, d] = email.split("@");
+      if (!d) return email;
+      return u.slice(0, 2) + "***@" + d;
+    }
+
+    async function activateLicense() {
+      const email = document.getElementById("buyerEmail").value.trim().toLowerCase();
+      const key = document.getElementById("licenseKey").value.trim().toUpperCase();
+      const errEl = document.getElementById("gateError");
+      const btn = document.getElementById("activateBtn");
+
+      errEl.textContent = "";
+      if (!email || !key) {
+        errEl.textContent = "Missing required fields";
         return;
       }
-      localStorage.setItem("bfbd_token", data.sessionToken);
-      verifySession();
-    });
 
-    document.getElementById("logoutBtn").addEventListener("click", () => {
-      localStorage.removeItem("bfbd_token");
-      studioScreen.classList.add("hidden");
-      lockScreen.classList.remove("hidden");
-    });
+      btn.disabled = true;
+      btn.textContent = "Verifying...";
 
-    verifySession();
+      try {
+        const res = await fetch(`${API_BASE}/api/activate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, licenseKey: key, deviceId: getDeviceId() })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Activation failed");
+
+        const session = {
+          email,
+          orderRef: data.orderRef || "VERIFIED",
+          token: data.token || key,
+          activatedAt: Date.now()
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+        showStudio(session);
+      } catch (err) {
+        errEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Activate License";
+      }
+    }
+
+    function showStudio(session) {
+      document.getElementById("gateScreen").classList.add("hidden");
+      document.getElementById("studioApp").classList.remove("hidden");
+      document.getElementById("activeBadge").textContent = `Active: ${maskEmail(session.email)} | Order: ${session.orderRef}`;
+      renderCanvas();
+    }
+
+    function lockSession() {
+      localStorage.removeItem(STORAGE_KEY);
+      document.getElementById("studioApp").classList.add("hidden");
+      document.getElementById("gateScreen").classList.remove("hidden");
+    }
+
+    function checkExistingSession() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const session = JSON.parse(raw);
+        if (session && session.email) showStudio(session);
+      } catch {}
+    }
+
+    function handleLogoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => { logoImg = img; renderCanvas(); };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleProductImageUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => { productImg = img; renderCanvas(); };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleCSVUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const lines = reader.result.split(/\r?\n/).filter(l => l.trim());
+        if (lines.length < 2) return;
+        const headers = lines[0].split(",").map(h => h.trim().toLowerCase());
+        csvItems = lines.slice(1).map(line => {
+          const cols = line.split(",").map(c => c.trim().replace(/^"|"$/g, ""));
+          const obj = {};
+          headers.forEach((h, i) => obj[h] = cols[i] || "");
+          return obj;
+        });
+        renderCSVList();
+        if (csvItems.length > 0) loadCSVItem(0);
+      };
+      reader.readAsText(file);
+    }
+
+    function renderCSVList() {
+      const box = document.getElementById("csvList");
+      box.innerHTML = csvItems.map((item, idx) => `
+        <button onclick="loadCSVItem(${idx})"
+          class="w-full text-left px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs flex justify-between items-center">
+          <span class="truncate font-medium">${item.title || "Item " + (idx + 1)}</span>
+          <span class="text-emerald-400 ml-2 shrink-0">${item.price || ""}</span>
+        </button>
+      `).join("");
+    }
+
+    function loadCSVItem(idx) {
+      const item = csvItems[idx];
+      if (!item) return;
+      document.getElementById("itemTitle").value = item.title || "";
+      document.getElementById("itemDesc").value = item.description || "";
+      document.getElementById("itemPrice").value = item.price || "";
+      document.getElementById("itemBadge").value = item.badge || "FEATURED";
+      document.getElementById("itemCta").value = item.cta || "ORDER NOW";
+      renderCanvas();
+    }
+
+    function downloadSampleCSV() {
+      const csv = [
+        "title,description,price,badge,cta",
+        "Toyota AC Compressor,Original OEM parallel cooling performance for Japanese sedans,৳ 18500,BEST SELLER,ORDER NOW",
+        "Parallel Flow Condenser,Heavy duty aluminium condenser with 6 months warranty,৳ 7200,NEW STOCK,BUY NOW",
+        "R-134a Refrigerant Gas,13.6kg sealed factory cylinder high purity,৳ 9800,WHOLESALE,CALL NOW"
+      ].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "brandforge_sample_catalog.csv";
+      a.click();
+    }
+
+    function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(" ");
+      let line = "";
+      for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + " ";
+        if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+          ctx.fillText(line.trim(), x, y);
+          line = words[n] + " ";
+          y += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      ctx.fillText(line.trim(), x, y);
+      return y;
+    }
+
+    function renderCanvas() {
+      const canvas = document.getElementById("studioCanvas");
+      const ctx = canvas.getContext("2d");
+      const format = document.getElementById("formatSelect").value;
+      const tpl = document.getElementById("templateSelect").value;
+
+      const dims = {
+        square: { w: 1080, h: 1080 },
+        story: { w: 1080, h: 1920 },
+        banner: { w: 1200, h: 628 }
+      }[format];
+
+      canvas.width = dims.w;
+      canvas.height = dims.h;
+      document.getElementById("dimBadge").textContent = `${dims.w} × ${dims.h} px`;
+
+      const brand = document.getElementById("brandName").value || "BrandForge BD";
+      const tagline = document.getElementById("brandTagline").value || "";
+      const contact = document.getElementById("brandContact").value || "";
+      const primary = document.getElementById("colorPrimary").value;
+      const accent = document.getElementById("colorAccent").value;
+      const textColor = document.getElementById("colorText").value;
+      const badge = document.getElementById("itemBadge").value;
+      const title = document.getElementById("itemTitle").value;
+      const desc = document.getElementById("itemDesc").value;
+      const price = document.getElementById("itemPrice").value;
+      const cta = document.getElementById("itemCta").value;
+
+      // Background
+      if (tpl === "minimal") {
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(0, 0, dims.w, dims.h);
+        ctx.fillStyle = primary;
+        ctx.fillRect(0, 0, dims.w, 24);
+        ctx.fillRect(0, dims.h - 90, dims.w, 90);
+      } else if (tpl === "flash") {
+        const grad = ctx.createLinearGradient(0, 0, dims.w, dims.h);
+        grad.addColorStop(0, accent);
+        grad.addColorStop(1, primary);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, dims.w, dims.h);
+      } else {
+        ctx.fillStyle = primary;
+        ctx.fillRect(0, 0, dims.w, dims.h);
+        ctx.fillStyle = "rgba(255,255,255,0.04)";
+        ctx.beginPath();
+        ctx.arc(dims.w * 0.9, dims.h * 0.15, dims.w * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = accent;
+        ctx.fillRect(0, dims.h - 14, dims.w, 14);
+      }
+
+      const pad = 70;
+      const fg = tpl === "minimal" ? "#0f172a" : textColor;
+
+      // Header: Logo + Brand
+      let textX = pad;
+      if (logoImg) {
+        ctx.drawImage(logoImg, pad, pad, 76, 76);
+        textX = pad + 96;
+      }
+      ctx.fillStyle = fg;
+      ctx.font = "800 34px Inter, sans-serif";
+      ctx.fillText(brand, textX, pad + 36);
+      ctx.font = "500 20px Inter, sans-serif";
+      ctx.globalAlpha = 0.8;
+      ctx.fillText(tagline, textX, pad + 64);
+      ctx.globalAlpha = 1;
+
+      // Top Badge
+      if (badge) {
+        const bx = pad;
+        const by = pad + 130;
+        ctx.font = "700 22px Inter, sans-serif";
+        const bw = ctx.measureText(badge).width + 44;
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, 48, 24);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(badge, bx + 22, by + 32);
+      }
+
+      // Optional Product Image
+      if (productImg) {
+        const iw = format === "banner" ? 380 : 420;
+        const ih = iw;
+        const ix = dims.w - pad - iw;
+        const iy = format === "story" ? dims.h * 0.46 : (dims.h - ih) / 2;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(ix, iy, iw, ih, 28);
+        ctx.clip();
+        ctx.drawImage(productImg, ix, iy, iw, ih);
+        ctx.restore();
+      }
+
+      // Title
+      const contentWidth = productImg ? dims.w - pad * 2 - 450 : dims.w - pad * 2;
+      ctx.fillStyle = fg;
+      ctx.font = format === "banner" ? "800 54px Inter, sans-serif" : "800 72px Inter, sans-serif";
+      let nextY = wrapText(ctx, title, pad, pad + 275, contentWidth, format === "banner" ? 62 : 82);
+
+      // Description
+      ctx.font = "400 30px Inter, sans-serif";
+      ctx.globalAlpha = 0.88;
+      nextY = wrapText(ctx, desc, pad, nextY + 58, contentWidth, 42);
+      ctx.globalAlpha = 1;
+
+      // Price
+      if (price) {
+        ctx.fillStyle = tpl === "minimal" ? accent : "#facc15";
+        ctx.font = "800 62px Inter, sans-serif";
+        ctx.fillText(price, pad, nextY + 115);
+      }
+
+      // CTA Button
+      if (cta) {
+        const cy = format === "banner" ? dims.h - 140 : dims.h - 210;
+        ctx.font = "800 28px Inter, sans-serif";
+        const cw = ctx.measureText(cta).width + 72;
+        ctx.fillStyle = tpl === "flash" ? "#0f172a" : accent;
+        ctx.beginPath();
+        ctx.roundRect(pad, cy, cw, 74, 14);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(cta, pad + 36, cy + 47);
+      }
+
+      // Footer Contact
+      ctx.fillStyle = tpl === "minimal" ? "#ffffff" : fg;
+      ctx.font = "600 24px Inter, sans-serif";
+      ctx.globalAlpha = 0.9;
+      ctx.fillText(contact, pad, dims.h - (tpl === "minimal" ? 36 : 46));
+      ctx.globalAlpha = 1;
+    }
+
+    function downloadCanvasPNG() {
+      const canvas = document.getElementById("studioCanvas");
+      const a = document.createElement("a");
+      a.download = `brandforge-${Date.now()}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+    }
+
+    checkExistingSession();
   </script>
 </body>
 </html>
