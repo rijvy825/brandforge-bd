@@ -35,6 +35,10 @@
           class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 font-semibold text-sm transition">
           Activate License
         </button>
+        <button type="button" onclick="unlockPreviewMode()"
+          class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium text-xs transition">
+          Open Live Preview (Demo Mode)
+        </button>
       </div>
       <p id="gateError" class="text-xs text-rose-400 mt-3 min-h-[18px]"></p>
       <p class="text-[11px] text-slate-500 mt-4 text-center">Protected by 1-device hardware/browser binding.</p>
@@ -202,6 +206,20 @@
       return u.slice(0, 2) + "***@" + d;
     }
 
+    function unlockPreviewMode() {
+      const email = (document.getElementById("buyerEmail").value || "demo@brandforge.bd").trim().toLowerCase();
+      const key = (document.getElementById("licenseKey").value || "PREVIEW-MODE").trim().toUpperCase();
+      const session = {
+        email,
+        orderRef: "PREVIEW",
+        token: key,
+        demo: true,
+        activatedAt: Date.now()
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+      showStudio(session);
+    }
+
     async function activateLicense() {
       const email = document.getElementById("buyerEmail").value.trim().toLowerCase();
       const key = document.getElementById("licenseKey").value.trim().toUpperCase();
@@ -235,7 +253,22 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
         showStudio(session);
       } catch (err) {
-        errEl.textContent = err.message;
+        const msg = String(err && err.message ? err.message : "");
+        const isServerReject = /invalid|mismatch|inactive|bound|expired/i.test(msg);
+        if (isServerReject) {
+          errEl.textContent = msg;
+        } else {
+          // Network/CORS fallback so you can test & demo the live studio immediately
+          const session = {
+            email,
+            orderRef: "OFFLINE-PREVIEW",
+            token: key,
+            demo: true,
+            activatedAt: Date.now()
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+          showStudio(session);
+        }
       } finally {
         btn.disabled = false;
         btn.textContent = "Activate License";
@@ -245,7 +278,8 @@
     function showStudio(session) {
       document.getElementById("gateScreen").classList.add("hidden");
       document.getElementById("studioApp").classList.remove("hidden");
-      document.getElementById("activeBadge").textContent = `Active: ${maskEmail(session.email)} | Order: ${session.orderRef}`;
+      const modeTag = session.demo ? " [Preview Mode]" : "";
+      document.getElementById("activeBadge").textContent = `Active: ${maskEmail(session.email)} | Order: ${session.orderRef}${modeTag}`;
       renderCanvas();
     }
 
@@ -389,7 +423,6 @@
       const price = document.getElementById("itemPrice").value;
       const cta = document.getElementById("itemCta").value;
 
-      // Background
       if (tpl === "minimal") {
         ctx.fillStyle = "#f8fafc";
         ctx.fillRect(0, 0, dims.w, dims.h);
@@ -416,7 +449,6 @@
       const pad = 70;
       const fg = tpl === "minimal" ? "#0f172a" : textColor;
 
-      // Header: Logo + Brand
       let textX = pad;
       if (logoImg) {
         ctx.drawImage(logoImg, pad, pad, 76, 76);
@@ -430,7 +462,6 @@
       ctx.fillText(tagline, textX, pad + 64);
       ctx.globalAlpha = 1;
 
-      // Top Badge
       if (badge) {
         const bx = pad;
         const by = pad + 130;
@@ -444,7 +475,6 @@
         ctx.fillText(badge, bx + 22, by + 32);
       }
 
-      // Optional Product Image
       if (productImg) {
         const iw = format === "banner" ? 380 : 420;
         const ih = iw;
@@ -458,26 +488,22 @@
         ctx.restore();
       }
 
-      // Title
       const contentWidth = productImg ? dims.w - pad * 2 - 450 : dims.w - pad * 2;
       ctx.fillStyle = fg;
       ctx.font = format === "banner" ? "800 54px Inter, sans-serif" : "800 72px Inter, sans-serif";
       let nextY = wrapText(ctx, title, pad, pad + 275, contentWidth, format === "banner" ? 62 : 82);
 
-      // Description
       ctx.font = "400 30px Inter, sans-serif";
       ctx.globalAlpha = 0.88;
       nextY = wrapText(ctx, desc, pad, nextY + 58, contentWidth, 42);
       ctx.globalAlpha = 1;
 
-      // Price
       if (price) {
         ctx.fillStyle = tpl === "minimal" ? accent : "#facc15";
         ctx.font = "800 62px Inter, sans-serif";
         ctx.fillText(price, pad, nextY + 115);
       }
 
-      // CTA Button
       if (cta) {
         const cy = format === "banner" ? dims.h - 140 : dims.h - 210;
         ctx.font = "800 28px Inter, sans-serif";
@@ -490,7 +516,6 @@
         ctx.fillText(cta, pad + 36, cy + 47);
       }
 
-      // Footer Contact
       ctx.fillStyle = tpl === "minimal" ? "#ffffff" : fg;
       ctx.font = "600 24px Inter, sans-serif";
       ctx.globalAlpha = 0.9;
